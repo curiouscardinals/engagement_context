@@ -59,8 +59,25 @@ interface EnhancedEngagementData extends EngagementData {
   lastSessionTranscript: string[] | null;
 }
 
-// Helper function to get nested property value from an object using a path string
+// Function to get the first name from a full name
+function getFirstName(fullName: string | null): string {
+  if (!fullName) return "";
+  return fullName.split(" ")[0];
+}
+
+// Function to get nested property value from an object using a path string
 function getValueByPath(obj: any, path: string): any {
+  // Handle custom paths first
+  if (path === "mentorFirst") {
+    return getFirstName(obj.mentorName);
+  }
+  if (path === "studentFirst") {
+    return getFirstName(obj.studentName);
+  }
+  if (path === "today") {
+    return new Date().toISOString().split("T")[0]; // Returns YYYY-MM-DD
+  }
+
   const parts = path.split(".");
   let current = obj;
 
@@ -140,7 +157,12 @@ function MentionsList({
   const paths = extractPaths(engagement);
 
   // Add custom mentions section with the lastSessionTranscript
-  const customMentions = ["lastSessionTranscript"];
+  const customMentions = [
+    "lastSessionTranscript",
+    "mentorFirst",
+    "studentFirst",
+    "today",
+  ];
 
   return (
     <div className="border rounded-none w-full bg-white">
