@@ -4,6 +4,21 @@ import { useState, useEffect, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { getEngagement } from "../actions/getEngagement";
 
+// Define more specific types for complex objects
+interface LearningGoal {
+  id: string;
+  goal: string;
+  status: string;
+}
+
+interface WeeklyRoadmapItem {
+  title?: string;
+  description?: string;
+  resources?: string[];
+  week?: number;
+  [key: string]: unknown;
+}
+
 interface EngagementData {
   uuid: string;
   title: string;
@@ -24,8 +39,8 @@ interface EngagementData {
   } | null;
   learningPlan: {
     learningGoal: string;
-    learningGoals: any[];
-    weeklyRoadmap: any[];
+    learningGoals: LearningGoal[];
+    weeklyRoadmap: WeeklyRoadmapItem[];
     createdAt: string;
   } | null;
   completedSessionsCount: number;
@@ -61,7 +76,8 @@ function SearchEngagementContent() {
 
     try {
       const data = await getEngagement(searchUuid);
-      setEngagement(data);
+      // Cast the data to the expected type since we know its structure
+      setEngagement(data as unknown as EngagementData);
       if (!data) {
         setError("No engagement found with this UUID");
       }

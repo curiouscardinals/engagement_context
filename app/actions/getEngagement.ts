@@ -3,6 +3,17 @@
 import { prisma } from "../lib/prisma";
 import { format } from "date-fns";
 
+// Define types for the complex objects
+interface WeeklyRoadmapItem {
+  complete?: boolean;
+  [key: string]: unknown;
+}
+
+interface TranscriptEntry {
+  firstName: string;
+  text: string;
+}
+
 export async function getEngagement(uuid: string) {
   try {
     const engagement = await prisma.engagements.findUnique({
@@ -174,7 +185,10 @@ export async function getEngagement(uuid: string) {
           ? mostRecentLearningPlanHistory.weeklyRoadmap.map((item) => {
               // Create a new object without the complete key
               if (item && typeof item === "object") {
-                const { complete, ...restOfItem } = item as any;
+                // Use type assertion with our defined interface
+                // eslint-disable-next-line @typescript-eslint/no-unused-vars
+                const { complete: _complete, ...restOfItem } =
+                  item as WeeklyRoadmapItem;
                 return restOfItem;
               }
               return item;
@@ -232,8 +246,20 @@ export async function getEngagement(uuid: string) {
         ) {
           const datePrefix = format(new Date(event.start), "yyyy-MM-dd");
           const transcriptEntries = sessionAsset.diarizedTranscript.map(
-            (entry: any) => {
-              return `${entry.firstName}: ${entry.text}`;
+            (entry) => {
+              // Check if entry has the expected structure
+              if (
+                entry &&
+                typeof entry === "object" &&
+                "firstName" in entry &&
+                "text" in entry
+              ) {
+                // Convert to unknown first before asserting the type
+                return `${(entry as unknown as TranscriptEntry).firstName}: ${
+                  (entry as unknown as TranscriptEntry).text
+                }`;
+              }
+              return "Unknown: [Could not parse transcript entry]";
             }
           );
           sessionTranscripts.push({
