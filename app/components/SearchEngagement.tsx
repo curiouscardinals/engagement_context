@@ -51,6 +51,19 @@ interface EngagementData {
   }[];
 }
 
+// Helper function to get nested property value from an object using a path string
+function getValueByPath(obj: any, path: string): any {
+  const parts = path.split(".");
+  let current = obj;
+
+  for (const part of parts) {
+    if (current === null || current === undefined) return null;
+    current = current[part];
+  }
+
+  return current;
+}
+
 // Inner component that uses searchParams
 function SearchEngagementContent() {
   const searchParams = useSearchParams();
@@ -61,6 +74,10 @@ function SearchEngagementContent() {
   const [loading, setLoading] = useState(false);
   const [copySuccess, setCopySuccess] = useState(false);
 
+  // Template editor states
+  const [templateInput, setTemplateInput] = useState("");
+  const [templateOutput, setTemplateOutput] = useState("");
+
   // Effect to handle initial load and URL parameter changes
   useEffect(() => {
     const uuidFromUrl = searchParams.get("uuid");
@@ -70,10 +87,22 @@ function SearchEngagementContent() {
     }
   }, [searchParams]);
 
+  // Effect to process template when input or engagement data changes
+  useEffect(() => {
+    if (engagement) {
+      if (templateInput.trim() === "") {
+        setTemplateOutput("");
+      } else {
+        processTemplate();
+      }
+    }
+  }, [templateInput, engagement]);
+
   async function handleSearch(searchUuid: string) {
     setLoading(true);
     setError("");
     setEngagement(null);
+    setTemplateOutput("");
 
     try {
       const data = await getEngagement(searchUuid);
@@ -110,78 +139,188 @@ function SearchEngagementContent() {
     }
   };
 
+  const copyTemplateOutput = async () => {
+    try {
+      await navigator.clipboard.writeText(templateOutput);
+      setCopySuccess(true);
+      setTimeout(() => setCopySuccess(false), 2000);
+    } catch (err) {
+      console.error("Failed to copy template output: ", err);
+    }
+  };
+
+  const processTemplate = () => {
+    if (!engagement || templateInput.trim() === "") {
+      setTemplateOutput("");
+      return;
+    }
+
+    // Replace @mentions with actual values from engagement data
+    let processed = templateInput.replace(
+      /@([a-zA-Z0-9.]+)/g,
+      (match, path) => {
+        const value = getValueByPath(engagement, path);
+        if (value === null || value === undefined) return match;
+
+        // Format value based on type
+        if (typeof value === "object") {
+          return JSON.stringify(value);
+        }
+        return String(value);
+      }
+    );
+
+    setTemplateOutput(processed);
+  };
+
   return (
-    <div className="bg-white">
-      <form onSubmit={onSubmit} className="mb-8">
-        <div className="flex gap-4">
-          <input
-            type="text"
-            value={uuid}
-            onChange={(e) => setUuid(e.target.value)}
-            placeholder="Enter engagement UUID"
-            className="flex-1 px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white text-gray-900 placeholder:text-gray-500"
-          />
-          <button
-            type="submit"
-            disabled={loading || !uuid}
-            className="px-6 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 disabled:opacity-50"
-          >
-            {loading ? "Searching..." : "Search"}
-          </button>
-        </div>
-      </form>
-
-      {error && (
-        <div className="p-4 mb-4 text-red-700 bg-red-50 rounded-lg border border-red-100">
-          {error}
-        </div>
-      )}
-
-      {engagement && (
-        <div className="relative">
-          <div className="absolute top-4 right-4">
+    <div className="flex flex-col lg:flex-row gap-8">
+      {/* Left side - Search & JSON display */}
+      <div className="bg-white lg:w-1/2">
+        <form onSubmit={onSubmit} className="mb-8">
+          <div className="flex gap-4">
+            <input
+              type="text"
+              value={uuid}
+              onChange={(e) => setUuid(e.target.value)}
+              placeholder="Enter engagement UUID"
+              className="flex-1 px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white text-gray-900 placeholder:text-gray-500"
+            />
             <button
-              onClick={copyToClipboard}
-              className="px-3 py-1 bg-gray-700 text-white rounded hover:bg-gray-600 flex items-center gap-1 text-sm"
-              aria-label="Copy to clipboard"
+              type="submit"
+              disabled={loading || !uuid}
+              className="px-6 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 disabled:opacity-50"
             >
-              {copySuccess ? "Copied!" : "Copy"}
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                {copySuccess ? (
-                  <>
-                    <polyline points="20 6 9 17 4 12"></polyline>
-                  </>
-                ) : (
-                  <>
-                    <rect
-                      x="9"
-                      y="9"
-                      width="13"
-                      height="13"
-                      rx="2"
-                      ry="2"
-                    ></rect>
-                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-                  </>
-                )}
-              </svg>
+              {loading ? "Searching..." : "Search"}
             </button>
           </div>
-          <pre className="bg-gray-800 text-gray-100 p-4 rounded-lg overflow-auto">
-            {JSON.stringify(engagement, null, 2)}
-          </pre>
+        </form>
+
+        {error && (
+          <div className="p-4 mb-4 text-red-700 bg-red-50 rounded-lg border border-red-100">
+            {error}
+          </div>
+        )}
+
+        {engagement && (
+          <div className="relative">
+            <div className="absolute top-4 right-4">
+              <button
+                onClick={copyToClipboard}
+                className="px-3 py-1 bg-gray-700 text-white rounded hover:bg-gray-600 flex items-center gap-1 text-sm"
+                aria-label="Copy to clipboard"
+              >
+                {copySuccess ? "Copied!" : "Copy"}
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  {copySuccess ? (
+                    <>
+                      <polyline points="20 6 9 17 4 12"></polyline>
+                    </>
+                  ) : (
+                    <>
+                      <rect
+                        x="9"
+                        y="9"
+                        width="13"
+                        height="13"
+                        rx="2"
+                        ry="2"
+                      ></rect>
+                      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                    </>
+                  )}
+                </svg>
+              </button>
+            </div>
+            <pre className="bg-gray-800 text-gray-100 p-4 rounded-lg overflow-auto max-h-[600px]">
+              {JSON.stringify(engagement, null, 2)}
+            </pre>
+          </div>
+        )}
+      </div>
+
+      {/* Right side - Template editor */}
+      <div className="lg:w-1/2">
+        <div className="mb-4">
+          <h2 className="text-xl font-semibold mb-2 text-gray-900">
+            Template Editor
+          </h2>
+          <p className="text-sm text-gray-600 mb-4">
+            Type text and use @key.path to insert data from the engagement (e.g.
+            @title, @mentorName, @learningPlan.learningGoal)
+          </p>
+          <textarea
+            value={templateInput}
+            onChange={(e) => setTemplateInput(e.target.value)}
+            placeholder="Enter template text with @mentions... (e.g. Engagement @title is mentored by @mentorName)"
+            className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white text-gray-900 h-40 resize-none"
+            disabled={!engagement}
+          />
         </div>
-      )}
+
+        <div className="relative">
+          <h3 className="text-lg font-semibold mb-2 text-gray-900">Output</h3>
+          {engagement && templateOutput && (
+            <div className="absolute top-0 right-0">
+              <button
+                onClick={copyTemplateOutput}
+                className="px-3 py-1 bg-gray-700 text-white rounded hover:bg-gray-600 flex items-center gap-1 text-sm"
+                aria-label="Copy template output"
+              >
+                {copySuccess ? "Copied!" : "Copy"}
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  {copySuccess ? (
+                    <>
+                      <polyline points="20 6 9 17 4 12"></polyline>
+                    </>
+                  ) : (
+                    <>
+                      <rect
+                        x="9"
+                        y="9"
+                        width="13"
+                        height="13"
+                        rx="2"
+                        ry="2"
+                      ></rect>
+                      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                    </>
+                  )}
+                </svg>
+              </button>
+            </div>
+          )}
+          <div className="bg-white border rounded-lg p-4 min-h-[200px] text-gray-900">
+            {templateOutput ? (
+              <p className="whitespace-pre-wrap">{templateOutput}</p>
+            ) : engagement ? (
+              <p className="text-gray-500">Template output will appear here</p>
+            ) : (
+              <p className="text-gray-500">Search for an engagement first</p>
+            )}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
