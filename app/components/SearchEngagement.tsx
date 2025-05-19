@@ -175,9 +175,9 @@ function SearchEngagementContent() {
   };
 
   return (
-    <div className="flex flex-col lg:flex-row gap-8">
-      {/* Left side - Search & JSON display */}
-      <div className="bg-white lg:w-1/2">
+    <div className="flex flex-col gap-8">
+      {/* Search form */}
+      <div className="bg-white w-full">
         <form onSubmit={onSubmit} className="mb-8">
           <div className="flex gap-4">
             <input
@@ -185,12 +185,12 @@ function SearchEngagementContent() {
               value={uuid}
               onChange={(e) => setUuid(e.target.value)}
               placeholder="Enter engagement UUID"
-              className="flex-1 px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white text-gray-900 placeholder:text-gray-500"
+              className="flex-1 px-4 py-2 border rounded-none focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white text-gray-900 placeholder:text-gray-500"
             />
             <button
               type="submit"
               disabled={loading || !uuid}
-              className="px-6 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 disabled:opacity-50"
+              className="px-6 py-2 bg-[#111827] text-white rounded-none hover:bg-gray-800 disabled:opacity-50"
             >
               {loading ? "Searching..." : "Search"}
             </button>
@@ -198,17 +198,113 @@ function SearchEngagementContent() {
         </form>
 
         {error && (
-          <div className="p-4 mb-4 text-red-700 bg-red-50 rounded-lg border border-red-100">
+          <div className="p-4 mb-4 text-red-700 bg-red-50 rounded-none border border-red-100">
             {error}
           </div>
         )}
+      </div>
 
-        {engagement && (
-          <div className="relative">
-            <div className="absolute top-4 right-4 z-10">
+      {engagement && (
+        <>
+          {/* Template editor */}
+          <div className="w-full">
+            <div className="mb-4">
+              <h2 className="text-xl font-semibold mb-2 text-gray-900">
+                Template Editor
+              </h2>
+              <p className="text-sm text-gray-600 mb-4">
+                Type text and use @key.path to insert data from the engagement
+                (e.g. @title, @mentorName, @learningPlan.learningGoal)
+              </p>
+              <textarea
+                value={templateInput}
+                onChange={(e) => setTemplateInput(e.target.value)}
+                placeholder="Enter template text with @mentions... (e.g. Engagement @title is mentored by @mentorName)"
+                className="w-full px-4 py-2 border rounded-none focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white text-gray-900 h-40 resize-none"
+              />
+            </div>
+
+            <div className="relative mb-8">
+              <h3 className="text-lg font-semibold mb-2 text-gray-900">
+                Output
+              </h3>
+              {templateOutput && (
+                <div className="absolute top-0 right-0 z-10">
+                  <button
+                    onClick={copyTemplateOutput}
+                    className="px-3 py-1 bg-gray-700 text-white rounded-none hover:bg-gray-600 flex items-center gap-1 text-sm"
+                    aria-label="Copy template output"
+                  >
+                    {copySuccess ? "Copied!" : "Copy"}
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      {copySuccess ? (
+                        <>
+                          <polyline points="20 6 9 17 4 12"></polyline>
+                        </>
+                      ) : (
+                        <>
+                          <rect
+                            x="9"
+                            y="9"
+                            width="13"
+                            height="13"
+                            rx="2"
+                            ry="2"
+                          ></rect>
+                          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                        </>
+                      )}
+                    </svg>
+                  </button>
+                </div>
+              )}
+              <div className="border rounded-none overflow-hidden">
+                <ScrollArea className="h-[200px] w-full">
+                  <div className="w-full bg-white p-4 text-gray-900">
+                    {templateOutput ? (
+                      <p className="whitespace-pre-wrap">{templateOutput}</p>
+                    ) : (
+                      <p className="text-gray-500">
+                        Template output will appear here
+                      </p>
+                    )}
+                  </div>
+                  <div className="bg-transparent">
+                    <ScrollBar
+                      orientation="horizontal"
+                      className="h-[10px] [&>div]:bg-gray-500 [&>div]:opacity-50"
+                    />
+                  </div>
+                  <div className="bg-transparent">
+                    <ScrollBar
+                      orientation="vertical"
+                      className="w-[10px] [&>div]:bg-gray-500 [&>div]:opacity-50"
+                    />
+                  </div>
+                </ScrollArea>
+              </div>
+            </div>
+          </div>
+
+          {/* JSON output */}
+          <div className="relative w-full">
+            <h3 className="text-lg font-semibold mb-2 text-gray-900">
+              Raw JSON Data
+            </h3>
+            <div className="absolute top-0 right-0 z-10">
               <button
                 onClick={copyToClipboard}
-                className="px-3 py-1 bg-gray-700 text-white rounded hover:bg-gray-600 flex items-center gap-1 text-sm"
+                className="px-3 py-1 bg-gray-700 text-white rounded-none hover:bg-gray-600 flex items-center gap-1 text-sm"
                 aria-label="Copy to clipboard"
               >
                 {copySuccess ? "Copied!" : "Copy"}
@@ -243,115 +339,28 @@ function SearchEngagementContent() {
                 </svg>
               </button>
             </div>
-            <ScrollArea className="h-[600px] rounded-md border whitespace-nowrap">
-              <div className="w-max bg-gray-800 text-gray-100 p-4">
-                <pre>{JSON.stringify(engagement, null, 2)}</pre>
-              </div>
-              <div className="bg-transparent">
-                <ScrollBar
-                  orientation="horizontal"
-                  className="h-[10px] [&>div]:bg-gray-500 [&>div]:opacity-50"
-                />
-              </div>
-              <div className="bg-transparent">
-                <ScrollBar
-                  orientation="vertical"
-                  className="w-[10px] [&>div]:bg-gray-500 [&>div]:opacity-50"
-                />
-              </div>
-            </ScrollArea>
+            <div className="border rounded-none overflow-hidden">
+              <ScrollArea className="h-[500px] w-full whitespace-nowrap">
+                <div className="w-max bg-gray-800 text-gray-100 p-4">
+                  <pre>{JSON.stringify(engagement, null, 2)}</pre>
+                </div>
+                <div className="bg-transparent">
+                  <ScrollBar
+                    orientation="horizontal"
+                    className="h-[10px] [&>div]:bg-gray-500 [&>div]:opacity-50"
+                  />
+                </div>
+                <div className="bg-transparent">
+                  <ScrollBar
+                    orientation="vertical"
+                    className="w-[10px] [&>div]:bg-gray-500 [&>div]:opacity-50"
+                  />
+                </div>
+              </ScrollArea>
+            </div>
           </div>
-        )}
-      </div>
-
-      {/* Right side - Template editor */}
-      <div className="lg:w-1/2">
-        <div className="mb-4">
-          <h2 className="text-xl font-semibold mb-2 text-gray-900">
-            Template Editor
-          </h2>
-          <p className="text-sm text-gray-600 mb-4">
-            Type text and use @key.path to insert data from the engagement (e.g.
-            @title, @mentorName, @learningPlan.learningGoal)
-          </p>
-          <textarea
-            value={templateInput}
-            onChange={(e) => setTemplateInput(e.target.value)}
-            placeholder="Enter template text with @mentions... (e.g. Engagement @title is mentored by @mentorName)"
-            className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white text-gray-900 h-40 resize-none"
-            disabled={!engagement}
-          />
-        </div>
-
-        <div className="relative">
-          <h3 className="text-lg font-semibold mb-2 text-gray-900">Output</h3>
-          {engagement && templateOutput && (
-            <div className="absolute top-0 right-0 z-10">
-              <button
-                onClick={copyTemplateOutput}
-                className="px-3 py-1 bg-gray-700 text-white rounded hover:bg-gray-600 flex items-center gap-1 text-sm"
-                aria-label="Copy template output"
-              >
-                {copySuccess ? "Copied!" : "Copy"}
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  {copySuccess ? (
-                    <>
-                      <polyline points="20 6 9 17 4 12"></polyline>
-                    </>
-                  ) : (
-                    <>
-                      <rect
-                        x="9"
-                        y="9"
-                        width="13"
-                        height="13"
-                        rx="2"
-                        ry="2"
-                      ></rect>
-                      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-                    </>
-                  )}
-                </svg>
-              </button>
-            </div>
-          )}
-          <ScrollArea className="h-[200px] rounded-md border">
-            <div className="w-full bg-white p-4 text-gray-900">
-              {templateOutput ? (
-                <p className="whitespace-pre-wrap">{templateOutput}</p>
-              ) : engagement ? (
-                <p className="text-gray-500">
-                  Template output will appear here
-                </p>
-              ) : (
-                <p className="text-gray-500">Search for an engagement first</p>
-              )}
-            </div>
-            <div className="bg-transparent">
-              <ScrollBar
-                orientation="horizontal"
-                className="h-[10px] [&>div]:bg-gray-500 [&>div]:opacity-50"
-              />
-            </div>
-            <div className="bg-transparent">
-              <ScrollBar
-                orientation="vertical"
-                className="w-[10px] [&>div]:bg-gray-500 [&>div]:opacity-50"
-              />
-            </div>
-          </ScrollArea>
-        </div>
-      </div>
+        </>
+      )}
     </div>
   );
 }
