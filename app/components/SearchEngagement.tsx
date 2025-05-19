@@ -6,6 +6,8 @@ import { getEngagement } from "../actions/getEngagement";
 interface EngagementData {
   uuid: string;
   title: string;
+  mentorName: string | null;
+  studentName: string | null;
   status: string;
   contractType: string;
   description: string;
@@ -27,6 +29,13 @@ interface EngagementData {
   } | null;
   completedSessionsCount: number;
   sessionNotes: string[];
+  sessionTranscripts: {
+    date: string;
+    utterances: {
+      text: string;
+      isMentor: boolean;
+    }[];
+  }[];
 }
 
 export function SearchEngagement() {

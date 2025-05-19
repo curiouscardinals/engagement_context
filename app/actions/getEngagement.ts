@@ -83,6 +83,36 @@ export async function getEngagement(uuid: string) {
       select: { userUuid: true },
     });
 
+    // Get mentor and student information
+    let mentorName = null;
+    let studentName = null;
+    if (userEngagements.length > 0) {
+      const userUuids = userEngagements.map((ue) => ue.userUuid);
+
+      // Get all users associated with this engagement
+      const users = await prisma.users.findMany({
+        where: {
+          uuid: { in: userUuids },
+        },
+        select: {
+          uuid: true,
+          fullName: true,
+          roles: true,
+        },
+      });
+
+      // Find mentor and student
+      const mentor = users.find((user) => user.roles.includes("mentor"));
+      const student = users.find((user) => user.roles.includes("student"));
+
+      if (mentor) {
+        mentorName = mentor.fullName;
+      }
+      if (student) {
+        studentName = student.fullName;
+      }
+    }
+
     // Get the student profiles
     let studentProfile = null;
     if (userEngagements.length > 0) {
@@ -180,15 +210,38 @@ export async function getEngagement(uuid: string) {
 
     // Get session notes for all completed sessions
     const sessionNotes = [];
+    const sessionTranscripts = [];
     for (const event of completedCalendarEvents) {
       const sessionAsset = await prisma.session_assets.findUnique({
         where: { calendarEventUuid: event.uuid },
-        select: { summary: true },
+        select: {
+          summary: true,
+          diarizedTranscript: true,
+        },
       });
 
-      if (sessionAsset && sessionAsset.summary) {
-        const datePrefix = format(new Date(event.start), "yyyy-MM-dd");
-        sessionNotes.push(`${datePrefix}: ${sessionAsset.summary}`);
+      if (sessionAsset) {
+        if (sessionAsset.summary) {
+          const datePrefix = format(new Date(event.start), "yyyy-MM-dd");
+          sessionNotes.push(`${datePrefix}: ${sessionAsset.summary}`);
+        }
+
+        if (
+          sessionAsset.diarizedTranscript &&
+          Array.isArray(sessionAsset.diarizedTranscript)
+        ) {
+          const datePrefix = format(new Date(event.start), "yyyy-MM-dd");
+          const transcriptEntries = sessionAsset.diarizedTranscript.map(
+            (entry: any) => ({
+              text: entry.text,
+              isMentor: entry.speaker === "mentor",
+            })
+          );
+          sessionTranscripts.push({
+            date: datePrefix,
+            utterances: transcriptEntries,
+          });
+        }
       }
     }
 
@@ -196,6 +249,8 @@ export async function getEngagement(uuid: string) {
     return {
       uuid: engagement.uuid,
       title: engagement.title,
+      mentorName,
+      studentName,
       status: engagement.status,
       contractType: engagement.contractType,
       description: engagement.description,
@@ -207,6 +262,7 @@ export async function getEngagement(uuid: string) {
       learningPlan,
       completedSessionsCount,
       sessionNotes,
+      sessionTranscripts,
     };
   } catch (error) {
     console.error("Error fetching engagement:", error);
