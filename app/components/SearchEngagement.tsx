@@ -20,6 +20,11 @@ interface WeeklyRoadmapItem {
   [key: string]: unknown;
 }
 
+interface SessionTranscript {
+  date: string;
+  utterances: string[];
+}
+
 interface EngagementData {
   uuid: string;
   title: string;
@@ -46,10 +51,12 @@ interface EngagementData {
   } | null;
   completedSessionsCount: number;
   sessionNotes: string[];
-  sessionTranscripts: {
-    date: string;
-    utterances: string[];
-  }[];
+  sessionTranscripts: SessionTranscript[];
+}
+
+// Enhanced engagement data with custom computed fields
+interface EnhancedEngagementData extends EngagementData {
+  lastSessionTranscript: string[] | null;
 }
 
 // Helper function to get nested property value from an object using a path string
@@ -65,12 +72,138 @@ function getValueByPath(obj: any, path: string): any {
   return current;
 }
 
+// Function to get the last session transcript as an array of strings
+function getLastSessionTranscript(engagement: EngagementData): string[] | null {
+  if (
+    !engagement.sessionTranscripts ||
+    engagement.sessionTranscripts.length === 0
+  ) {
+    return null;
+  }
+
+  // Sort sessions by date (newest first)
+  const sortedSessions = [...engagement.sessionTranscripts].sort(
+    (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+  );
+
+  const latestSession = sortedSessions[0];
+
+  if (!latestSession.utterances || latestSession.utterances.length === 0) {
+    return null;
+  }
+
+  // Just return the utterances array directly
+  return latestSession.utterances;
+}
+
+// Function to enhance engagement data with computed fields
+function enhanceEngagementData(
+  engagement: EngagementData
+): EnhancedEngagementData {
+  return {
+    ...engagement,
+    lastSessionTranscript: getLastSessionTranscript(engagement),
+  };
+}
+
+// Function to extract available paths from an object recursively
+function extractPaths(obj: any, prefix = ""): string[] {
+  if (!obj || typeof obj !== "object") return [];
+
+  let paths: string[] = [];
+
+  Object.entries(obj).forEach(([key, value]) => {
+    const currentPath = prefix ? `${prefix}.${key}` : key;
+
+    // Add the current path
+    paths.push(currentPath);
+
+    // If the value is an object and not null, recursively extract paths
+    if (value && typeof value === "object" && !Array.isArray(value)) {
+      paths = [...paths, ...extractPaths(value, currentPath)];
+    }
+  });
+
+  return paths;
+}
+
+// Component to display available @mentions
+function MentionsList({
+  engagement,
+  onMentionClick,
+}: {
+  engagement: EnhancedEngagementData | null;
+  onMentionClick: (mention: string) => void;
+}) {
+  if (!engagement) return null;
+
+  const paths = extractPaths(engagement);
+
+  // Add custom mentions section with the lastSessionTranscript
+  const customMentions = ["lastSessionTranscript"];
+
+  return (
+    <div className="border rounded-none w-full bg-white">
+      <div className="p-3 bg-gray-100 border-b">
+        <h3 className="text-sm font-medium text-gray-700">
+          Available @mentions
+        </h3>
+        <p className="text-xs text-gray-500">Click to insert</p>
+      </div>
+      <ScrollArea className="h-[300px]">
+        <div className="p-2">
+          {/* Custom mentions section */}
+          {customMentions.length > 0 && (
+            <div className="mb-3">
+              <div className="px-2 py-1 text-xs font-medium text-gray-500 uppercase">
+                Custom Mentions
+              </div>
+              {customMentions.map((mention) => (
+                <button
+                  key={mention}
+                  onClick={() => onMentionClick(mention)}
+                  className="block w-full text-left px-2 py-1.5 text-sm hover:bg-gray-100 rounded text-gray-800 font-medium"
+                >
+                  @{mention}
+                </button>
+              ))}
+              <div className="my-2 border-t border-gray-200"></div>
+            </div>
+          )}
+
+          {/* Standard paths from engagement data */}
+          <div>
+            <div className="px-2 py-1 text-xs font-medium text-gray-500 uppercase">
+              Data Fields
+            </div>
+            {paths.map((path) => (
+              <button
+                key={path}
+                onClick={() => onMentionClick(path)}
+                className="block w-full text-left px-2 py-1.5 text-sm hover:bg-gray-100 rounded text-gray-800"
+              >
+                @{path}
+              </button>
+            ))}
+          </div>
+        </div>
+        <ScrollBar
+          orientation="vertical"
+          className="w-[10px] [&>div]:bg-gray-500 [&>div]:opacity-50"
+        />
+      </ScrollArea>
+    </div>
+  );
+}
+
 // Inner component that uses searchParams
 function SearchEngagementContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const [uuid, setUuid] = useState(searchParams.get("uuid") || "");
-  const [engagement, setEngagement] = useState<EngagementData | null>(null);
+  const [engagement, setEngagement] = useState<EnhancedEngagementData | null>(
+    null
+  );
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [copySuccess, setCopySuccess] = useState(false);
@@ -107,10 +240,14 @@ function SearchEngagementContent() {
 
     try {
       const data = await getEngagement(searchUuid);
-      // Cast the data to the expected type since we know its structure
-      setEngagement(data as unknown as EngagementData);
       if (!data) {
         setError("No engagement found with this UUID");
+      } else {
+        // Enhance the engagement data with computed fields
+        const enhancedData = enhanceEngagementData(
+          data as unknown as EngagementData
+        );
+        setEngagement(enhancedData);
       }
     } catch (err) {
       setError("Error fetching engagement data");
@@ -165,13 +302,18 @@ function SearchEngagementContent() {
 
         // Format value based on type
         if (typeof value === "object") {
-          return JSON.stringify(value);
+          return JSON.stringify(value, null, 2);
         }
         return String(value);
       }
     );
 
     setTemplateOutput(processed);
+  };
+
+  const handleMentionClick = (mention: string) => {
+    // Insert the @mention at the current cursor position or append to the end
+    setTemplateInput((prev) => prev + `@${mention} `);
   };
 
   return (
@@ -206,92 +348,108 @@ function SearchEngagementContent() {
 
       {engagement && (
         <>
-          {/* Template editor */}
+          {/* Template editor with mentions list */}
           <div className="w-full">
-            <div className="mb-4">
-              <h2 className="text-xl font-semibold mb-2 text-gray-900">
-                Template Editor
-              </h2>
-              <p className="text-sm text-gray-600 mb-4">
-                Type text and use @key.path to insert data from the engagement
-                (e.g. @title, @mentorName, @learningPlan.learningGoal)
-              </p>
-              <textarea
-                value={templateInput}
-                onChange={(e) => setTemplateInput(e.target.value)}
-                placeholder="Enter template text with @mentions... (e.g. Engagement @title is mentored by @mentorName)"
-                className="w-full px-4 py-2 border rounded-none focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white text-gray-900 h-40 resize-none"
-              />
-            </div>
+            <h2 className="text-xl font-semibold mb-2 text-gray-900">
+              Template Editor
+            </h2>
+            <p className="text-sm text-gray-600 mb-4">
+              Type text and use @key.path to insert data from the engagement
+              (e.g. @title, @mentorName, @learningPlan.learningGoal)
+            </p>
 
-            <div className="relative mb-8">
-              <h3 className="text-lg font-semibold mb-2 text-gray-900">
-                Output
-              </h3>
-              {templateOutput && (
-                <div className="absolute top-0 right-0 z-10">
-                  <button
-                    onClick={copyTemplateOutput}
-                    className="px-3 py-1 bg-gray-700 text-white rounded-none hover:bg-gray-600 flex items-center gap-1 text-sm"
-                    aria-label="Copy template output"
-                  >
-                    {copySuccess ? "Copied!" : "Copy"}
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="16"
-                      height="16"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      {copySuccess ? (
-                        <>
-                          <polyline points="20 6 9 17 4 12"></polyline>
-                        </>
-                      ) : (
-                        <>
-                          <rect
-                            x="9"
-                            y="9"
-                            width="13"
-                            height="13"
-                            rx="2"
-                            ry="2"
-                          ></rect>
-                          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-                        </>
-                      )}
-                    </svg>
-                  </button>
+            <div className="flex gap-6">
+              {/* Main editor column */}
+              <div className="flex-1">
+                <div className="mb-4">
+                  <textarea
+                    value={templateInput}
+                    onChange={(e) => setTemplateInput(e.target.value)}
+                    placeholder="Enter template text with @mentions... (e.g. Engagement @title is mentored by @mentorName)"
+                    className="w-full px-4 py-2 border rounded-none focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white text-gray-900 h-40 resize-none"
+                  />
                 </div>
-              )}
-              <div className="border rounded-none overflow-hidden">
-                <ScrollArea className="h-[200px] w-full">
-                  <div className="w-full bg-white p-4 text-gray-900">
-                    {templateOutput ? (
-                      <p className="whitespace-pre-wrap">{templateOutput}</p>
-                    ) : (
-                      <p className="text-gray-500">
-                        Template output will appear here
-                      </p>
-                    )}
+
+                <div className="relative mb-8">
+                  <h3 className="text-lg font-semibold mb-2 text-gray-900">
+                    Output
+                  </h3>
+                  {templateOutput && (
+                    <div className="absolute top-0 right-0 z-10">
+                      <button
+                        onClick={copyTemplateOutput}
+                        className="px-3 py-1 bg-gray-700 text-white rounded-none hover:bg-gray-600 flex items-center gap-1 text-sm"
+                        aria-label="Copy template output"
+                      >
+                        {copySuccess ? "Copied!" : "Copy"}
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="16"
+                          height="16"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          {copySuccess ? (
+                            <>
+                              <polyline points="20 6 9 17 4 12"></polyline>
+                            </>
+                          ) : (
+                            <>
+                              <rect
+                                x="9"
+                                y="9"
+                                width="13"
+                                height="13"
+                                rx="2"
+                                ry="2"
+                              ></rect>
+                              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                            </>
+                          )}
+                        </svg>
+                      </button>
+                    </div>
+                  )}
+                  <div className="border rounded-none overflow-hidden">
+                    <ScrollArea className="h-[200px] w-full">
+                      <div className="w-full bg-white p-4 text-gray-900">
+                        {templateOutput ? (
+                          <p className="whitespace-pre-wrap">
+                            {templateOutput}
+                          </p>
+                        ) : (
+                          <p className="text-gray-500">
+                            Template output will appear here
+                          </p>
+                        )}
+                      </div>
+                      <div className="bg-transparent">
+                        <ScrollBar
+                          orientation="horizontal"
+                          className="h-[10px] [&>div]:bg-gray-500 [&>div]:opacity-50"
+                        />
+                      </div>
+                      <div className="bg-transparent">
+                        <ScrollBar
+                          orientation="vertical"
+                          className="w-[10px] [&>div]:bg-gray-500 [&>div]:opacity-50"
+                        />
+                      </div>
+                    </ScrollArea>
                   </div>
-                  <div className="bg-transparent">
-                    <ScrollBar
-                      orientation="horizontal"
-                      className="h-[10px] [&>div]:bg-gray-500 [&>div]:opacity-50"
-                    />
-                  </div>
-                  <div className="bg-transparent">
-                    <ScrollBar
-                      orientation="vertical"
-                      className="w-[10px] [&>div]:bg-gray-500 [&>div]:opacity-50"
-                    />
-                  </div>
-                </ScrollArea>
+                </div>
+              </div>
+
+              {/* Mentions sidebar */}
+              <div className="w-64">
+                <MentionsList
+                  engagement={engagement}
+                  onMentionClick={handleMentionClick}
+                />
               </div>
             </div>
           </div>
