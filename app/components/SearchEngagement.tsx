@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, Suspense } from "react";
+import { useSearchParams, useRouter } from "next/navigation";
 import { getEngagement } from "../actions/getEngagement";
 
 interface EngagementData {
@@ -31,27 +32,35 @@ interface EngagementData {
   sessionNotes: string[];
   sessionTranscripts: {
     date: string;
-    utterances: {
-      text: string;
-      isMentor: boolean;
-    }[];
+    utterances: string[];
   }[];
 }
 
-export function SearchEngagement() {
-  const [uuid, setUuid] = useState("");
+// Inner component that uses searchParams
+function SearchEngagementContent() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const [uuid, setUuid] = useState(searchParams.get("uuid") || "");
   const [engagement, setEngagement] = useState<EngagementData | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  async function handleSearch(e: React.FormEvent) {
-    e.preventDefault();
+  // Effect to handle initial load and URL parameter changes
+  useEffect(() => {
+    const uuidFromUrl = searchParams.get("uuid");
+    if (uuidFromUrl) {
+      setUuid(uuidFromUrl);
+      handleSearch(uuidFromUrl);
+    }
+  }, [searchParams]);
+
+  async function handleSearch(searchUuid: string) {
     setLoading(true);
     setError("");
     setEngagement(null);
 
     try {
-      const data = await getEngagement(uuid);
+      const data = await getEngagement(searchUuid);
       setEngagement(data);
       if (!data) {
         setError("No engagement found with this UUID");
@@ -64,9 +73,15 @@ export function SearchEngagement() {
     }
   }
 
+  function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    // Update URL with the new UUID
+    router.push(`?uuid=${encodeURIComponent(uuid)}`);
+  }
+
   return (
     <div className="bg-white">
-      <form onSubmit={handleSearch} className="mb-8">
+      <form onSubmit={onSubmit} className="mb-8">
         <div className="flex gap-4">
           <input
             type="text"
@@ -97,5 +112,14 @@ export function SearchEngagement() {
         </pre>
       )}
     </div>
+  );
+}
+
+// Exported component wrapped in Suspense
+export function SearchEngagement() {
+  return (
+    <Suspense fallback={<div className="p-4">Loading search component...</div>}>
+      <SearchEngagementContent />
+    </Suspense>
   );
 }

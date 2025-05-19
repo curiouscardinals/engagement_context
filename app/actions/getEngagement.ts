@@ -232,10 +232,9 @@ export async function getEngagement(uuid: string) {
         ) {
           const datePrefix = format(new Date(event.start), "yyyy-MM-dd");
           const transcriptEntries = sessionAsset.diarizedTranscript.map(
-            (entry: any) => ({
-              text: entry.text,
-              isMentor: entry.speaker === "mentor",
-            })
+            (entry: any) => {
+              return `${entry.firstName}: ${entry.text}`;
+            }
           );
           sessionTranscripts.push({
             date: datePrefix,
