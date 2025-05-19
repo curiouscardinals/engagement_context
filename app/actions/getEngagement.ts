@@ -97,6 +97,8 @@ export async function getEngagement(uuid: string) {
     // Get mentor and student information
     let mentorName = null;
     let studentName = null;
+    let mentorFirst = null;
+    let studentFirst = null;
     if (userEngagements.length > 0) {
       const userUuids = userEngagements.map((ue) => ue.userUuid);
 
@@ -108,6 +110,7 @@ export async function getEngagement(uuid: string) {
         select: {
           uuid: true,
           fullName: true,
+          firstName: true,
           roles: true,
         },
       });
@@ -118,9 +121,13 @@ export async function getEngagement(uuid: string) {
 
       if (mentor) {
         mentorName = mentor.fullName;
+        mentorFirst =
+          mentor.firstName || mentor.fullName?.split(" ")[0] || null;
       }
       if (student) {
         studentName = student.fullName;
+        studentFirst =
+          student.firstName || student.fullName?.split(" ")[0] || null;
       }
     }
 
@@ -220,6 +227,42 @@ export async function getEngagement(uuid: string) {
       },
     });
 
+    // Get all calendar events for the engagement
+    const allCalendarEvents = await prisma.calendar_events.findMany({
+      where: {
+        engagementUuid: uuid,
+      },
+      select: {
+        uuid: true,
+        title: true,
+        start: true,
+        end: true,
+        status: true,
+      },
+      orderBy: {
+        start: "asc",
+      },
+    });
+
+    // Format calendar events for the response
+    const calendarEvents = allCalendarEvents.map((event) => ({
+      id: event.uuid,
+      title: event.title,
+      scheduledDate: format(new Date(event.start), "yyyy-MM-dd"),
+      startTime: event.start.toISOString(),
+      endTime: event.end.toISOString(),
+      status: event.status,
+    }));
+
+    // Get future sessions (with status "accepted")
+    const futureSessions = allCalendarEvents.filter(
+      (event) => event.status === "accepted"
+    );
+    const futureSessionCount = futureSessions.length;
+    const futureSessionDates = futureSessions.map((event) =>
+      format(new Date(event.start), "yyyy-MM-dd")
+    );
+
     const completedSessionsCount = completedCalendarEvents.length;
 
     // Get session notes for all completed sessions
@@ -276,6 +319,8 @@ export async function getEngagement(uuid: string) {
       title: engagement.title,
       mentorName,
       studentName,
+      mentorFirst,
+      studentFirst,
       status: engagement.status,
       contractType: engagement.contractType,
       description: engagement.description,
@@ -286,8 +331,11 @@ export async function getEngagement(uuid: string) {
       studentProfile,
       learningPlan,
       completedSessionsCount,
+      futureSessionCount,
+      futureSessionDates,
       sessionNotes,
       sessionTranscripts,
+      calendarEvents,
     };
   } catch (error) {
     console.error("Error fetching engagement:", error);

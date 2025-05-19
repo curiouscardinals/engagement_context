@@ -25,11 +25,22 @@ interface SessionTranscript {
   utterances: string[];
 }
 
+interface CalendarEvent {
+  id: string;
+  status: string;
+  scheduledDate: string;
+  startTime?: string;
+  endTime?: string;
+  title?: string;
+}
+
 interface EngagementData {
   uuid: string;
   title: string;
   mentorName: string | null;
   studentName: string | null;
+  mentorFirst: string | null;
+  studentFirst: string | null;
   status: string;
   contractType: string;
   description: string;
@@ -50,8 +61,11 @@ interface EngagementData {
     createdAt: string;
   } | null;
   completedSessionsCount: number;
+  futureSessionCount: number;
+  futureSessionDates: string[];
   sessionNotes: string[];
   sessionTranscripts: SessionTranscript[];
+  calendarEvents?: CalendarEvent[];
 }
 
 // Enhanced engagement data with custom computed fields
@@ -59,21 +73,9 @@ interface EnhancedEngagementData extends EngagementData {
   lastSessionTranscript: string[] | null;
 }
 
-// Function to get the first name from a full name
-function getFirstName(fullName: string | null): string {
-  if (!fullName) return "";
-  return fullName.split(" ")[0];
-}
-
 // Function to get nested property value from an object using a path string
 function getValueByPath(obj: any, path: string): any {
   // Handle custom paths first
-  if (path === "mentorFirst") {
-    return getFirstName(obj.mentorName);
-  }
-  if (path === "studentFirst") {
-    return getFirstName(obj.studentName);
-  }
   if (path === "today") {
     return new Date().toISOString().split("T")[0]; // Returns YYYY-MM-DD
   }
@@ -157,12 +159,7 @@ function MentionsList({
   const paths = extractPaths(engagement);
 
   // Add custom mentions section with the lastSessionTranscript
-  const customMentions = [
-    "lastSessionTranscript",
-    "mentorFirst",
-    "studentFirst",
-    "today",
-  ];
+  const customMentions = ["lastSessionTranscript", "today"];
 
   return (
     <div className="border rounded-none w-full bg-white">
