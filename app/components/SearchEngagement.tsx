@@ -3,6 +3,7 @@
 import { useState, useEffect, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { getEngagement } from "../actions/getEngagement";
+import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 
 // Define more specific types for complex objects
 interface LearningGoal {
@@ -204,7 +205,7 @@ function SearchEngagementContent() {
 
         {engagement && (
           <div className="relative">
-            <div className="absolute top-4 right-4">
+            <div className="absolute top-4 right-4 z-10">
               <button
                 onClick={copyToClipboard}
                 className="px-3 py-1 bg-gray-700 text-white rounded hover:bg-gray-600 flex items-center gap-1 text-sm"
@@ -242,9 +243,23 @@ function SearchEngagementContent() {
                 </svg>
               </button>
             </div>
-            <pre className="bg-gray-800 text-gray-100 p-4 rounded-lg overflow-auto max-h-[600px]">
-              {JSON.stringify(engagement, null, 2)}
-            </pre>
+            <ScrollArea className="h-[600px] rounded-md border whitespace-nowrap">
+              <div className="w-max bg-gray-800 text-gray-100 p-4">
+                <pre>{JSON.stringify(engagement, null, 2)}</pre>
+              </div>
+              <div className="bg-transparent">
+                <ScrollBar
+                  orientation="horizontal"
+                  className="h-[10px] [&>div]:bg-gray-500 [&>div]:opacity-50"
+                />
+              </div>
+              <div className="bg-transparent">
+                <ScrollBar
+                  orientation="vertical"
+                  className="w-[10px] [&>div]:bg-gray-500 [&>div]:opacity-50"
+                />
+              </div>
+            </ScrollArea>
           </div>
         )}
       </div>
@@ -271,7 +286,7 @@ function SearchEngagementContent() {
         <div className="relative">
           <h3 className="text-lg font-semibold mb-2 text-gray-900">Output</h3>
           {engagement && templateOutput && (
-            <div className="absolute top-0 right-0">
+            <div className="absolute top-0 right-0 z-10">
               <button
                 onClick={copyTemplateOutput}
                 className="px-3 py-1 bg-gray-700 text-white rounded hover:bg-gray-600 flex items-center gap-1 text-sm"
@@ -310,15 +325,31 @@ function SearchEngagementContent() {
               </button>
             </div>
           )}
-          <div className="bg-white border rounded-lg p-4 min-h-[200px] text-gray-900">
-            {templateOutput ? (
-              <p className="whitespace-pre-wrap">{templateOutput}</p>
-            ) : engagement ? (
-              <p className="text-gray-500">Template output will appear here</p>
-            ) : (
-              <p className="text-gray-500">Search for an engagement first</p>
-            )}
-          </div>
+          <ScrollArea className="h-[200px] rounded-md border">
+            <div className="w-full bg-white p-4 text-gray-900">
+              {templateOutput ? (
+                <p className="whitespace-pre-wrap">{templateOutput}</p>
+              ) : engagement ? (
+                <p className="text-gray-500">
+                  Template output will appear here
+                </p>
+              ) : (
+                <p className="text-gray-500">Search for an engagement first</p>
+              )}
+            </div>
+            <div className="bg-transparent">
+              <ScrollBar
+                orientation="horizontal"
+                className="h-[10px] [&>div]:bg-gray-500 [&>div]:opacity-50"
+              />
+            </div>
+            <div className="bg-transparent">
+              <ScrollBar
+                orientation="vertical"
+                className="w-[10px] [&>div]:bg-gray-500 [&>div]:opacity-50"
+              />
+            </div>
+          </ScrollArea>
         </div>
       </div>
     </div>
