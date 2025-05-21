@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, Suspense } from "react";
+import { useState, useEffect, Suspense, useCallback } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { getEngagement } from "../actions/getEngagement";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
@@ -69,12 +69,17 @@ interface EngagementData {
 }
 
 // Enhanced engagement data with custom computed fields
-interface EnhancedEngagementData extends EngagementData {
+interface EnhancedEngagementData extends EngagementData, GenericObject {
   lastSessionTranscript: string[] | null;
 }
 
+// Define a type for generic objects that accept any key-value pair
+interface GenericObject {
+  [key: string]: unknown;
+}
+
 // Function to get nested property value from an object using a path string
-function getValueByPath(obj: any, path: string): any {
+function getValueByPath(obj: GenericObject, path: string): unknown {
   // Handle custom paths first
   if (path === "today") {
     return new Date().toISOString().split("T")[0]; // Returns YYYY-MM-DD
@@ -85,7 +90,7 @@ function getValueByPath(obj: any, path: string): any {
 
   for (const part of parts) {
     if (current === null || current === undefined) return null;
-    current = current[part];
+    current = current[part as keyof typeof current] as GenericObject;
   }
 
   return current;
@@ -126,7 +131,7 @@ function enhanceEngagementData(
 }
 
 // Function to extract available paths from an object recursively
-function extractPaths(obj: any, prefix = ""): string[] {
+function extractPaths(obj: GenericObject, prefix = ""): string[] {
   if (!obj || typeof obj !== "object") return [];
 
   let paths: string[] = [];
@@ -139,7 +144,7 @@ function extractPaths(obj: any, prefix = ""): string[] {
 
     // If the value is an object and not null, recursively extract paths
     if (value && typeof value === "object" && !Array.isArray(value)) {
-      paths = [...paths, ...extractPaths(value, currentPath)];
+      paths = [...paths, ...extractPaths(value as GenericObject, currentPath)];
     }
   });
 
@@ -231,6 +236,31 @@ function SearchEngagementContent() {
   const [templateInput, setTemplateInput] = useState("");
   const [templateOutput, setTemplateOutput] = useState("");
 
+  // Define processTemplate as a useCallback to prevent recreation on each render
+  const processTemplate = useCallback(() => {
+    if (!engagement || templateInput.trim() === "") {
+      setTemplateOutput("");
+      return;
+    }
+
+    // Replace @mentions with actual values from engagement data
+    const processed = templateInput.replace(
+      /@([a-zA-Z0-9.]+)/g,
+      (match, path) => {
+        const value = getValueByPath(engagement, path);
+        if (value === null || value === undefined) return match;
+
+        // Format value based on type
+        if (typeof value === "object") {
+          return JSON.stringify(value, null, 2);
+        }
+        return String(value);
+      }
+    );
+
+    setTemplateOutput(processed);
+  }, [engagement, templateInput]);
+
   // Effect to handle initial load and URL parameter changes
   useEffect(() => {
     const uuidFromUrl = searchParams.get("uuid");
@@ -249,7 +279,7 @@ function SearchEngagementContent() {
         processTemplate();
       }
     }
-  }, [templateInput, engagement]);
+  }, [templateInput, engagement, processTemplate]);
 
   async function handleSearch(searchUuid: string) {
     setLoading(true);
@@ -304,30 +334,6 @@ function SearchEngagementContent() {
     } catch (err) {
       console.error("Failed to copy template output: ", err);
     }
-  };
-
-  const processTemplate = () => {
-    if (!engagement || templateInput.trim() === "") {
-      setTemplateOutput("");
-      return;
-    }
-
-    // Replace @mentions with actual values from engagement data
-    let processed = templateInput.replace(
-      /@([a-zA-Z0-9.]+)/g,
-      (match, path) => {
-        const value = getValueByPath(engagement, path);
-        if (value === null || value === undefined) return match;
-
-        // Format value based on type
-        if (typeof value === "object") {
-          return JSON.stringify(value, null, 2);
-        }
-        return String(value);
-      }
-    );
-
-    setTemplateOutput(processed);
   };
 
   const handleMentionClick = (mention: string) => {

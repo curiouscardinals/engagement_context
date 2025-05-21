@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
+import { type NextRequest } from "next/server";
 
 // Create a mock engagement with calendar events
 export async function GET(
-  request: Request,
-  { params }: { params: { uuid: string } }
+  request: NextRequest,
+  { params }: { params: Promise<{ uuid: string }> }
 ) {
-  const uuid = params.uuid;
+  const uuid = await params.then((p) => p.uuid);
 
   // Mock engagement data
   const mockEngagement = {
